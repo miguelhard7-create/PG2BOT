@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel Admin • Bot Telegram</title>
+  <style>
+    :root {
+      --bg-main: #09090b;
+      --bg-card: #121216;
+      --bg-input: #18181f;
+      --border: #272730;
+      --accent: #ff003c;
+      --accent-hover: #d60032;
+      --accent-glow: rgba(255, 0, 60, 0.25);
+      --text-main: #f4f4f5;
+      --text-muted: #a1a1aa;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* HEADER */
+    header {
+      background-color: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background-color: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    .brand h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .status-badge {
+      font-size: 0.78rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .status-badge.online {
+      border-color: rgba(16, 185, 129, 0.4);
+      color: var(--success);
+    }
+
+    /* TABS */
+    nav.tabs {
+      display: flex;
+      background-color: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      padding: 0 1.5rem;
+      overflow-x: auto;
+      gap: 0.5rem;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      padding: 0.9rem 1.2rem;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      white-space: nowrap;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    .badge-count {
+      background-color: var(--accent);
+      color: #fff;
+      font-size: 0.72rem;
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    /* MAIN CONTAINER */
+    main {
+      flex: 1;
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.5rem;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* CARDS & GRIDS */
+    .grid-keys {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .grid-keys {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.35rem;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.2rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-header h2 {
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+
+    /* FORMS */
+    .form-group {
+      margin-bottom: 1rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 0.4rem;
+      font-weight: 500;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="url"],
+    input[type="password"],
+    textarea,
+    select {
+      width: 100%;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 0.85rem;
+      color: var(--text-main);
+      font-size: 0.92rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus,
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    input[type="file"] {
+      width: 100%;
+      background-color: var(--bg-input);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    /* BUTTONS */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.65rem 1.1rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.18s;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 14px var(--accent-glow);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-input);
+      border-color: var(--border);
+      color: var(--text-main);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--text-muted);
+    }
+
+    .btn-success {
+      background-color: rgba(16, 185, 129, 0.15);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: var(--success);
+    }
+
+    .btn-success:hover:not(:disabled) {
+      background-color: var(--success);
+      color: #fff;
+    }
+
+    .btn-warning {
+      background-color: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.4);
+      color: var(--warning);
+    }
+
+    .btn-warning:hover:not(:disabled) {
+      background-color: var(--warning);
+      color: #000;
+    }
+
+    .btn-danger {
+      background-color: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: var(--danger);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background-color: var(--danger);
+      color: #fff;
+    }
+
+    .btn-sm {
+      padding: 0.38rem 0.65rem;
+      font-size: 0.78rem;
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    /* KEY LIST ITEMS */
+    .key-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .key-item {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .key-item.blocked {
+      border-color: rgba(239, 68, 68, 0.45);
+      opacity: 0.82;
+    }
+
+    .key-code-box {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin-bottom: 0.35rem;
+    }
+
+    .key-code {
+      font-family: monospace;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.5px;
+    }
+
+    .key-status {
+      font-size: 0.7rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .key-status.active {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--success);
+    }
+
+    .key-status.blocked {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--danger);
+    }
+
+    .key-meta {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .key-meta strong {
+      color: var(--text-main);
+    }
+
+    .key-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      align-items: center;
+    }
+
+    /* ORDERS GRID */
+    .orders-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .order-card {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .order-img-wrap {
+      width: 100%;
+      height: 210px;
+      background-color: #050507;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+    }
+
+    .order-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      cursor: zoom-in;
+    }
+
+    .order-body {
+      padding: 1rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .order-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .order-id {
+      font-family: monospace;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .order-detail {
+      background: var(--bg-card);
+      padding: 0.65rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-size: 0.86rem;
+    }
+
+    .order-detail p {
+      margin-bottom: 0.3rem;
+    }
+
+    .order-detail p:last-child {
+      margin-bottom: 0;
+    }
+
+    .order-detail span {
+      color: var(--text-muted);
+    }
+
+    .order-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.6rem;
+      margin-top: auto;
+      padding-top: 0.6rem;
+    }
+
+    /* EMPTY STATE */
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--text-muted);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      font-size: 0.9rem;
+    }
+
+    /* MODAL */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 460px;
+      padding: 1.4rem;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      padding-bottom: 0.7rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.3rem;
+      cursor: pointer;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.6rem;
+      margin-top: 1.2rem;
+    }
+
+    /* TOAST */
+    #toast-container {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      z-index: 200;
+    }
+
+    .toast {
+      background: var(--bg-card);
+      border-left: 4px solid var(--accent);
+      border-top: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      animation: fadeIn 0.2s ease;
+    }
+
+    .toast.success { border-left-color: var(--success); }
+    .toast.error { border-left-color: var(--danger); }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <h1>ADMIN BOT • TELEGRAM</h1>
+    </div>
+    <div class="header-actions">
+      <div id="api-status" class="status-badge">API Não Configurada</div>
+      <button class="btn btn-secondary btn-sm" onclick="openModal('modal-api')">Configurar API</button>
+    </div>
+  </header>
+
+  <!-- NAVEGAÇÃO -->
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="tab-keys" onclick="switchTab('tab-keys', this)">
+      Gerador & Keys Ativas <span id="count-keys" class="badge-count">0</span>
+    </button>
+    <button class="tab-btn" data-tab="tab-orders" onclick="switchTab('tab-orders', this)">
+      Pedidos <span id="count-orders" class="badge-count">0</span>
+    </button>
+    <button class="tab-btn" data-tab="tab-broadcast" onclick="switchTab('tab-broadcast', this)">
+      Transmissão
+    </button>
+  </nav>
+
+  <!-- CONTEÚDO PRINCIPAL -->
+  <main>
+
+    <!-- ABA 1: GERADOR E CONTROLE DE KEYS -->
+    <section id="tab-keys" class="tab-panel active">
+      <div class="grid-keys">
+
+        <!-- GERADOR -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Gerar Nova Key</h2>
+          </div>
+          <form id="form-generate-key" onsubmit="handleCreateKey(event)">
+            <div class="form-group">
+              <label for="key-custom">Código da Key (opcional — deixe vazio para gerar automático)</label>
+              <input type="text" id="key-custom" placeholder="Ex: VIP-2026">
+            </div>
+            <div class="form-group">
+              <label for="key-limit">Limite de Pessoas (usos máximos) *</label>
+              <input type="number" id="key-limit" min="1" required placeholder="Ex: 10">
+            </div>
+            <div class="form-group">
+              <label for="key-credits">Créditos por Resgate *</label>
+              <input type="number" id="key-credits" min="1" required placeholder="Ex: 50">
+            </div>
+            <button type="submit" id="btn-create-key" class="btn btn-primary btn-full">Gerar Key</button>
+          </form>
+        </div>
+
+        <!-- LISTA DE KEYS ATIVAS -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Keys Cadastradas</h2>
+            <button class="btn btn-secondary btn-sm" onclick="fetchKeys()">Atualizar</button>
+          </div>
+          <div id="keys-container" class="key-list">
+            <div class="empty-state">Conecte a API para carregar as keys cadastradas.</div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ABA 2: PEDIDOS -->
+    <section id="tab-orders" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Pedidos e Pagamentos Pendentes</h2>
+          <button class="btn btn-secondary btn-sm" onclick="fetchOrders()">Atualizar Pedidos</button>
+        </div>
+        <div id="orders-container" class="orders-grid">
+          <div class="empty-state" style="grid-column: 1 / -1;">Conecte a API para carregar a fila de pedidos.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 3: TRANSMISSÃO GLOBAL -->
+    <section id="tab-broadcast" class="tab-panel">
+      <div class="card" style="max-width: 680px; margin: 0 auto;">
+        <div class="card-header">
+          <h2>Transmissão para Todos os Usuários</h2>
+        </div>
+        <form id="form-broadcast" onsubmit="handleBroadcast(event)">
+          <div class="form-group">
+            <label for="broadcast-file">Arquivo Anexo (Opcional — Foto, Vídeo, Documento, ZIP, etc.)</label>
+            <input type="file" id="broadcast-file">
+          </div>
+          <div class="form-group">
+            <label for="broadcast-message">Mensagem Obrigatória *</label>
+            <textarea id="broadcast-message" rows="6" required placeholder="Digite a mensagem que será enviada para todos os usuários do bot..."></textarea>
+          </div>
+          <button type="submit" id="btn-send-broadcast" class="btn btn-primary btn-full">Enviar Transmissão</button>
+        </form>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: CONFIGURAR API DO BOT -->
+  <div id="modal-api" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Conexão com o Servidor do Bot</h3>
+        <button class="modal-close" onclick="closeModal('modal-api')">&times;</button>
+      </div>
+      <form onsubmit="saveApiConfig(event)">
+        <div class="form-group">
+          <label for="api-url">URL Base da API (Ex: http://127.0.0.1:5000 ou https://seu-dominio.com)</label>
+          <input type="url" id="api-url" required placeholder="http://127.0.0.1:5000">
+        </div>
+        <div class="form-group">
+          <label for="api-secret">Chave Secreta / Token Admin</label>
+          <input type="password" id="api-secret" required placeholder="Sua senha secreta da API">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-api')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar e Conectar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADICIONAR / REMOVER CRÉDITOS -->
+  <div id="modal-credits" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-credits-title">Ajustar Créditos</h3>
+        <button class="modal-close" onclick="closeModal('modal-credits')">&times;</button>
+      </div>
+      <form onsubmit="submitCreditChange(event)">
+        <input type="hidden" id="credit-key-id">
+        <input type="hidden" id="credit-action-type">
+        <div class="form-group">
+          <label for="credit-amount">Quantidade de Créditos *</label>
+          <input type="number" id="credit-amount" min="1" required placeholder="Digite a quantidade">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-credits')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Confirmar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ENTREGAR PEDIDO -->
+  <div id="modal-deliver" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Terminar Pedido e Entregar</h3>
+        <button class="modal-close" onclick="closeModal('modal-deliver')">&times;</button>
+      </div>
+      <form onsubmit="submitDeliverOrder(event)">
+        <input type="hidden" id="deliver-order-id">
+        <div class="form-group">
+          <label for="deliver-file">Selecionar Arquivo para Enviar ao Cliente *</label>
+          <input type="file" id="deliver-file" required>
+        </div>
+        <div class="form-group">
+          <label for="deliver-note">Observação de Entrega (Opcional)</label>
+          <input type="text" id="deliver-note" placeholder="Ex: Pedido concluído com sucesso!">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-deliver')">Cancelar</button>
+          <button type="submit" id="btn-confirm-deliver" class="btn btn-success">Enviar e Concluir</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: RECUSAR PEDIDO -->
+  <div id="modal-reject" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Recusar Pedido</h3>
+        <button class="modal-close" onclick="closeModal('modal-reject')">&times;</button>
+      </div>
+      <form onsubmit="submitRejectOrder(event)">
+        <input type="hidden" id="reject-order-id">
+        <div class="form-group">
+          <label for="reject-reason">Motivo da Recusa (será enviado ao cliente) *</label>
+          <textarea id="reject-reason" rows="4" required placeholder="Explique o motivo da recusa..."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-reject')">Cancelar</button>
+          <button type="submit" id="bt
