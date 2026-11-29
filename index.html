@@ -74,6 +74,7 @@
       display: flex;
       align-items: center;
       gap: 0.75rem;
+      flex-wrap: wrap;
     }
 
     .status-badge {
@@ -188,6 +189,8 @@
       margin-bottom: 1.2rem;
       padding-bottom: 0.75rem;
       border-bottom: 1px solid var(--border);
+      gap: 0.5rem;
+      flex-wrap: wrap;
     }
 
     .card-header h2 {
@@ -352,6 +355,7 @@
       align-items: center;
       gap: 0.6rem;
       margin-bottom: 0.35rem;
+      flex-wrap: wrap;
     }
 
     .key-code {
@@ -425,6 +429,8 @@
       overflow: hidden;
       border-bottom: 1px solid var(--border);
       position: relative;
+      padding: 0.75rem;
+      text-align: center;
     }
 
     .order-img-wrap img {
@@ -448,6 +454,7 @@
       align-items: center;
       font-size: 0.8rem;
       color: var(--text-muted);
+      gap: 0.5rem;
     }
 
     .order-id {
@@ -466,6 +473,7 @@
 
     .order-detail p {
       margin-bottom: 0.3rem;
+      word-break: break-word;
     }
 
     .order-detail p:last-child {
@@ -763,4 +771,420 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" onclick="closeModal('modal-reject')">Cancelar</button>
-          <button type="submit" id="bt
+          <button type="submit" id="btn-confirm-reject" class="btn btn-danger">Confirmar Recusa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATIONS -->
+  <div id="toast-container"></div>
+
+  <script>
+    const config = {
+      apiUrl: localStorage.getItem('bot_api_url') || '',
+      apiSecret: localStorage.getItem('bot_api_secret') || ''
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const defaultApiUrl = window.location.protocol.startsWith('http') ? window.location.origin : '';
+      document.getElementById('api-url').value = config.apiUrl || defaultApiUrl;
+      document.getElementById('api-secret').value = config.apiSecret;
+      updateConnectionBadge();
+
+      if (config.apiUrl && config.apiSecret) {
+        fetchKeys();
+        fetchOrders();
+      }
+    });
+
+    function updateConnectionBadge() {
+      const badge = document.getElementById('api-status');
+      if (config.apiUrl && config.apiSecret) {
+        badge.textContent = 'API Configurada';
+        badge.classList.add('online');
+      } else {
+        badge.textContent = 'API Não Configurada';
+        badge.classList.remove('online');
+      }
+    }
+
+    function saveApiConfig(e) {
+      e.preventDefault();
+      config.apiUrl = document.getElementById('api-url').value.replace(/\/+$/, '');
+      config.apiSecret = document.getElementById('api-secret').value.trim();
+
+      localStorage.setItem('bot_api_url', config.apiUrl);
+      localStorage.setItem('bot_api_secret', config.apiSecret);
+
+      updateConnectionBadge();
+      closeModal('modal-api');
+      showToast('Configurações da API salvas.', 'success');
+
+      fetchKeys();
+      fetchOrders();
+    }
+
+    async function apiRequest(endpoint, options = {}) {
+      if (!config.apiUrl || !config.apiSecret) {
+        openModal('modal-api');
+        throw new Error('Configure a URL e a Chave Secreta da API primeiro.');
+      }
+
+      const headers = options.headers || {};
+      headers['Authorization'] = `Bearer ${config.apiSecret}`;
+
+      if (!(options.body instanceof FormData)) {
+        headers['Content-Type'] = 'application/json';
+      }
+
+      const response = await fetch(`${config.apiUrl}${endpoint}`, {
+        ...options,
+        headers
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.error || data.message || `Erro HTTP ${response.status}`);
+      }
+
+      return data;
+    }
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add('open');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 4000);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // 1. KEYS
+    async function fetchKeys() {
+      const container = document.getElementById('keys-container');
+      try {
+        const data = await apiRequest('/api/keys', { method: 'GET' });
+        const keys = Array.isArray(data) ? data : (data.keys || []);
+
+        document.getElementById('count-keys').textContent = keys.length;
+
+        if (keys.length === 0) {
+          container.innerHTML = '<div class="empty-state">Nenhuma key cadastrada no banco de dados.</div>';
+          return;
+        }
+
+        container.innerHTML = keys.map(k => {
+          const isBlocked = Boolean(k.blocked);
+          const keyIdentifier = escapeHtml(k.id ?? k.code);
+          const keyCode = escapeHtml(k.code);
+
+          return `
+            <div class="key-item ${isBlocked ? 'blocked' : ''}">
+              <div>
+                <div class="key-code-box">
+                  <span class="key-code">${keyCode}</span>
+                  <span class="key-status ${isBlocked ? 'blocked' : 'active'}">
+                    ${isBlocked ? 'Bloqueada' : 'Ativa'}
+                  </span>
+                </div>
+                <div class="key-meta">
+                  <span>Usos: <strong>${k.used_count ?? 0} / ${k.max_uses}</strong></span>
+                  <span>Créditos: <strong>${k.credits}</strong></span>
+                </div>
+              </div>
+
+              <div class="key-controls">
+                <button class="btn btn-secondary btn-sm" onclick="copyText('${keyCode}')">Copiar</button>
+                <button class="btn btn-success btn-sm" onclick="openCreditModal('${keyIdentifier}', 'add')">+ Créditos</button>
+                <button class="btn btn-warning btn-sm" onclick="openCreditModal('${keyIdentifier}', 'remove')">- Créditos</button>
+                ${isBlocked
+                  ? `<button class="btn btn-success btn-sm" onclick="toggleBlockKey('${keyIdentifier}', false)">Desbloquear</button>`
+                  : `<button class="btn btn-danger btn-sm" onclick="toggleBlockKey('${keyIdentifier}', true)">Bloquear</button>`
+                }
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        container.innerHTML = `<div class="empty-state">Falha ao carregar keys: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function handleCreateKey(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-create-key');
+      const customCode = document.getElementById('key-custom').value.trim();
+      const maxUses = parseInt(document.getElementById('key-limit').value, 10);
+      const credits = parseInt(document.getElementById('key-credits').value, 10);
+
+      btn.disabled = true;
+      try {
+        const res = await apiRequest('/api/keys', {
+          method: 'POST',
+          body: JSON.stringify({
+            code: customCode || null,
+            max_uses: maxUses,
+            credits: credits
+          })
+        });
+
+        showToast(`Key gerada: ${res.code || customCode || 'Sucesso'}`, 'success');
+        document.getElementById('form-generate-key').reset();
+        fetchKeys();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function toggleBlockKey(keyId, blockState) {
+      try {
+        await apiRequest(`/api/keys/${encodeURIComponent(keyId)}/block`, {
+          method: 'PATCH',
+          body: JSON.stringify({ blocked: blockState })
+        });
+        showToast(blockState ? 'Key bloqueada.' : 'Key desbloqueada.', 'success');
+        fetchKeys();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function openCreditModal(keyId, actionType) {
+      document.getElementById('credit-key-id').value = keyId;
+      document.getElementById('credit-action-type').value = actionType;
+      document.getElementById('credit-amount').value = '';
+      document.getElementById('modal-credits-title').textContent =
+        actionType === 'add' ? 'Adicionar Créditos na Key' : 'Remover Créditos da Key';
+      openModal('modal-credits');
+    }
+
+    async function submitCreditChange(e) {
+      e.preventDefault();
+      const keyId = document.getElementById('credit-key-id').value;
+      const actionType = document.getElementById('credit-action-type').value;
+      const amount = parseInt(document.getElementById('credit-amount').value, 10);
+
+      try {
+        await apiRequest(`/api/keys/${encodeURIComponent(keyId)}/credits`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            action: actionType,
+            amount: amount
+          })
+        });
+        closeModal('modal-credits');
+        showToast('Créditos atualizados com sucesso.', 'success');
+        fetchKeys();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function copyText(text) {
+      navigator.clipboard.writeText(text).then(() => {
+        showToast(`Copiado: ${text}`, 'success');
+      });
+    }
+
+    // 2. PEDIDOS E PAGAMENTOS PIX
+    async function fetchOrders() {
+      const container = document.getElementById('orders-container');
+      try {
+        const data = await apiRequest('/api/orders', { method: 'GET' });
+        const orders = Array.isArray(data) ? data : (data.orders || []);
+
+        document.getElementById('count-orders').textContent = orders.length;
+
+        if (orders.length === 0) {
+          container.innerHTML = '<div class="empty-state" style="grid-column: 1 / -1;">Nenhum pedido pendente no momento.</div>';
+          return;
+        }
+
+        container.innerHTML = orders.map(order => {
+          const id = escapeHtml(order.id);
+          const isPix = order.order_type === 'pix_payment';
+          const photoUrl = order.photo_url ? escapeHtml(order.photo_url) : '';
+          const userLabel = escapeHtml(order.username || order.user_id || 'Cliente');
+          const moto = escapeHtml(order.moto_model || 'Não informado');
+          const character = escapeHtml(order.character_model || 'Não informado');
+
+          const approveBtn = isPix
+            ? `<button class="btn btn-success btn-sm" onclick="approvePixPayment('${id}')">Aprovar PIX</button>`
+            : `<button class="btn btn-success btn-sm" onclick="openDeliverModal('${id}')">Entregar</button>`;
+
+          return `
+            <div class="order-card">
+              <div class="order-img-wrap">
+                ${photoUrl
+                  ? `<img src="${photoUrl}" alt="Referência do Pedido #${id}" onclick="window.open('${photoUrl}', '_blank')">`
+                  : `<span style="color: var(--text-muted); font-size: 0.85rem;">${isPix ? 'Solicitação de Créditos via PIX' : 'Sem imagem enviada'}</span>`
+                }
+              </div>
+              <div class="order-body">
+                <div class="order-header-row">
+                  <span class="order-id">${isPix ? 'PIX' : 'PEDIDO'} #${id}</span>
+                  <span>${userLabel}</span>
+                </div>
+                <div class="order-detail">
+                  <p><span>${isPix ? 'Pagamento:' : 'Modelo da Moto:'}</span> <strong>${moto}</strong></p>
+                  <p><span>${isPix ? 'Créditos:' : 'Personagem:'}</span> <strong>${character}</strong></p>
+                </div>
+                <div class="order-actions">
+                  <button class="btn btn-danger btn-sm" onclick="openRejectModal('${id}')">Recusar</button>
+                  ${approveBtn}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        container.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">Falha ao carregar pedidos: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function approvePixPayment(orderId) {
+      try {
+        const res = await apiRequest(`/api/orders/${encodeURIComponent(orderId)}/deliver`, {
+          method: 'POST',
+          body: new FormData()
+        });
+        showToast(res.message || `PIX #${orderId} aprovado e créditos liberados!`, 'success');
+        fetchOrders();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function openDeliverModal(orderId) {
+      document.getElementById('deliver-order-id').value = orderId;
+      document.getElementById('deliver-file').value = '';
+      document.getElementById('deliver-note').value = '';
+      openModal('modal-deliver');
+    }
+
+    async function submitDeliverOrder(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-confirm-deliver');
+      const orderId = document.getElementById('deliver-order-id').value;
+      const fileInput = document.getElementById('deliver-file');
+      const note = document.getElementById('deliver-note').value.trim();
+
+      if (!fileInput.files.length) {
+        showToast('Selecione o arquivo para entregar ao cliente.', 'error');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', fileInput.files[0]);
+      if (note) formData.append('note', note);
+
+      btn.disabled = true;
+      try {
+        await apiRequest(`/api/orders/${encodeURIComponent(orderId)}/deliver`, {
+          method: 'POST',
+          body: formData
+        });
+        closeModal('modal-deliver');
+        showToast(`Pedido #${orderId} entregue via bot.`, 'success');
+        fetchOrders();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function openRejectModal(orderId) {
+      document.getElementById('reject-order-id').value = orderId;
+      document.getElementById('reject-reason').value = '';
+      openModal('modal-reject');
+    }
+
+    async function submitRejectOrder(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-confirm-reject');
+      const orderId = document.getElementById('reject-order-id').value;
+      const reason = document.getElementById('reject-reason').value.trim();
+
+      btn.disabled = true;
+      try {
+        await apiRequest(`/api/orders/${encodeURIComponent(orderId)}/reject`, {
+          method: 'POST',
+          body: JSON.stringify({ reason })
+        });
+        closeModal('modal-reject');
+        showToast(`Pedido #${orderId} recusado.`, 'success');
+        fetchOrders();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // 3. TRANSMISSÃO GLOBAL
+    async function handleBroadcast(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-send-broadcast');
+      const fileInput = document.getElementById('broadcast-file');
+      const message = document.getElementById('broadcast-message').value.trim();
+
+      if (!message) {
+        showToast('A mensagem é obrigatória.', 'error');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('message', message);
+      if (fileInput.files.length > 0) {
+        formData.append('file', fileInput.files[0]);
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Enviando Transmissão...';
+
+      try {
+        const res = await apiRequest('/api/broadcast', {
+          method: 'POST',
+          body: formData
+        });
+        showToast(res.message || 'Transmissão enviada para a fila do bot!', 'success');
+        document.getElementById('form-broadcast').reset();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Enviar Transmissão';
+      }
+    }
+  </script>
+</body>
+</html>
